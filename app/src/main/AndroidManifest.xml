@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 6.12: dictado por voz -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 6.34: cámara para hacer fotos dentro de la app (partes) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- 6.13: instalar la actualización descargada -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
