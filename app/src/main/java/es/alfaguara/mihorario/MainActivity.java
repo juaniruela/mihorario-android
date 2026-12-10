@@ -22,6 +22,7 @@ import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -197,7 +198,7 @@ public class MainActivity extends Activity {
         ws.setCacheMode(app ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_NO_CACHE);
         ws.setMediaPlaybackRequiresUserGesture(true);
         // 1.7: el servidor reconoce la app (nunca se entra como Administrador ni Directiva)
-        ws.setUserAgentString(ws.getUserAgentString() + " MiHorarioApp/6.19");
+        ws.setUserAgentString(ws.getUserAgentString() + " MiHorarioApp/6.34");
         if (app) w.addJavascriptInterface(new Puente(w), "AppMovil");
         if (!app || w == webCen) w.addJavascriptInterface(new Dia(), "AppDia");   // 6.08: Semana y Consultar van dentro de Centro
         w.setWebViewClient(new WebViewClient() {
@@ -226,6 +227,17 @@ public class MainActivity extends Activity {
         });
         // con un WebChromeClient funcionan los avisos y confirmaciones (alert/confirm) y subir archivos
         w.setWebChromeClient(new WebChromeClient() {
+            // 6.34: cámara dentro de la app (hacer varias fotos en los partes, inventario, compras…)
+            @Override
+            public void onPermissionRequest(final PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean video = false;
+                    for (String x : r.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) video = true;
+                    if (!video) { r.deny(); return; }
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    else { camPeticion = r; requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISO_CAMARA); }
+                });
+            }
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (subida != null) subida.onReceiveValue(null);
@@ -754,6 +766,8 @@ public class MainActivity extends Activity {
     /*  6.12: dictado por voz nativo (SpeechRecognizer). El texto va a la web con dicNativo().  */
     /* ---------------------------------------------------------------------------------------- */
     private static final int PERMISO_MIC = 78;
+    private static final int PERMISO_CAMARA = 79;   // 6.34
+    private PermissionRequest camPeticion;
     private android.speech.SpeechRecognizer recVoz;
     private WebView dicWeb;
     private boolean dicOn;
@@ -845,6 +859,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == PERMISO_CAMARA) {
+            PermissionRequest r = camPeticion; camPeticion = null;
+            if (r != null) {
+                if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                else { r.deny(); Toast.makeText(this, "Sin permiso para la cámara no se pueden hacer fotos. Puedes darlo en Ajustes → Aplicaciones → Mi horario → Permisos.", Toast.LENGTH_LONG).show(); }
+            }
+            return;
+        }
         if (req == PERMISO_MIC) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) dictarEmpezar(dicWeb);
             else { dicOn = false; dicJs("dicNativoErr", "Sin permiso para el micrófono no se puede dictar. Puedes darlo en Ajustes → Aplicaciones → Mi horario → Permisos.", ""); }
